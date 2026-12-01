@@ -3,6 +3,14 @@ import styled from "styled-components";
 import { IInterview } from "@/lib/models/interview";
 import { IUser } from "@/lib/models/user";
 import { ICandidate } from "@/lib/models/candidate";
+import {
+  EMPTY_EVENTS,
+  EVENT_ATTENDANCE_OPTIONS,
+  EVENT_NAMES,
+  normalizeEvents,
+  type EventAttendance,
+  type EventName
+} from "@/lib/constants/events";
 import { SaveButton } from "../buttons/SaveButton";
 import { CancelButton } from "../buttons/CancelButton";
 import { CopyButton } from "../buttons/CopyButton";
@@ -131,6 +139,28 @@ const NotificationRow = styled.div`
   }
 `;
 
+const EventFields = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+`;
+
+const EventField = styled.div`
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(160px, 1fr);
+  align-items: center;
+  gap: 12px;
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+`;
+
+const EventLabel = styled.span`
+  font-weight: 500;
+`;
+
 const InterviewModal: React.FC<InterviewModalProps> = ({
   interview,
   users,
@@ -151,15 +181,6 @@ const InterviewModal: React.FC<InterviewModalProps> = ({
   
   const filteredCandidates = candidates.filter(c => !c.email.toLowerCase().endsWith("@esnuam.org"));
   const filteredInterviewers = users.filter(u => u.email.toLowerCase().endsWith("@esnuam.org"));
-
-  const eventNames = [
-    "Welcome Meeting",
-    "Welcome Days",
-    "Integration Weekend",
-    "Plataforma Local"
-  ] as const;
-
-  type EventName = (typeof eventNames)[number];
 
   type Status = "unset" | "present" | "delayed" | "absent" | "cancelled";
 
@@ -200,12 +221,7 @@ const InterviewModal: React.FC<InterviewModalProps> = ({
 
           const initialEvents: Record<string, ICandidate["events"]> = {};
           populatedCandidates.forEach((c) => {
-            initialEvents[c._id] = c.events || {
-              "Welcome Meeting": false,
-              "Welcome Days": false,
-              "Integration Weekend": false,
-              "Plataforma Local": false
-            };
+            initialEvents[c._id] = normalizeEvents(c.events);
           });
           setEvents(initialEvents);
         } catch (error) {
@@ -348,26 +364,18 @@ const InterviewModal: React.FC<InterviewModalProps> = ({
     }));
   };
 
-  const handleEventChange = (candidateId: string, eventName: keyof ICandidate["events"]) => {
-    setEvents((prev) => {
-      const currentStatus = prev[candidateId]?.[eventName];
-      let newStatus: boolean | null;
-      if (currentStatus === false) {
-        newStatus = true;
-      } else if (currentStatus === true) {
-        newStatus = null;
-      } else {
-        // currentStatus is null or undefined
-        newStatus = false;
+  const handleEventChange = (
+    candidateId: string,
+    eventName: EventName,
+    value: EventAttendance
+  ) => {
+    setEvents((prev) => ({
+      ...prev,
+      [candidateId]: {
+        ...(prev[candidateId] || EMPTY_EVENTS),
+        [eventName]: value
       }
-      return {
-        ...prev,
-        [candidateId]: {
-          ...(prev[candidateId] || {}),
-          [eventName]: newStatus
-        }
-      };
-    });
+    }));
   };
 
   const isValidUrl = (urlString: string) => {
@@ -526,21 +534,33 @@ const InterviewModal: React.FC<InterviewModalProps> = ({
                     </RadioGroup>
                   </FormControl>
                   <FormControl component="fieldset" fullWidth margin="normal">
-                    <FormGroup row>
-                      {eventNames.map((ev: EventName) => (
-                        <FormControlLabel
-                          key={ev}
-                          control={
-                            <Checkbox
-                              checked={events[candidate._id]?.[ev] === true}
-                              indeterminate={events[candidate._id]?.[ev] === null}
-                              onChange={() => handleEventChange(candidate._id, ev)}
-                            />
-                          }
-                          label={ev}
-                        />
+                    <EventFields>
+                      {EVENT_NAMES.map((ev) => (
+                        <EventField key={ev}>
+                          <EventLabel>{ev}</EventLabel>
+                          <TextField
+                            select
+                            size="small"
+                            value={events[candidate._id]?.[ev] ?? "unset"}
+                            onChange={(e) =>
+                              handleEventChange(
+                                candidate._id,
+                                ev,
+                                e.target.value as EventAttendance
+                              )
+                            }
+                            fullWidth
+                            SelectProps={{ native: true }}
+                          >
+                            {EVENT_ATTENDANCE_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </TextField>
+                        </EventField>
                       ))}
-                    </FormGroup>
+                    </EventFields>
                   </FormControl>
 
                   {selectedInterviewers.map((interviewer) => {

@@ -4,14 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import styled from "styled-components";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import {
-  TextField,
-  Autocomplete,
-  Switch,
-  Checkbox,
-  FormControlLabel,
-  FormGroup
-} from "@mui/material";
+import { TextField, Autocomplete, Switch } from "@mui/material";
 import Rating from "@mui/material/Rating";
 
 import { AddButton } from "../buttons/AddButton";
@@ -33,6 +26,14 @@ import {
   getEstadoLabel,
   type CandidateEstado
 } from "@/lib/constants/candidate";
+import {
+  EMPTY_EVENTS,
+  EVENT_ATTENDANCE_OPTIONS,
+  EVENT_NAMES,
+  normalizeEvents,
+  type EventAttendance,
+  type EventName
+} from "@/lib/constants/events";
 import LoadingSpinner from "../loaders/LoadingSpinner";
 
 // Import tag icons
@@ -68,12 +69,7 @@ interface Candidate {
   active: boolean;
   rejectedReason?: string;
   tags?: { tag: string; comment?: string }[];
-  events: {
-    "Welcome Meeting": boolean | null;
-    "Welcome Days": boolean | null;
-    "Integration Weekend": boolean | null;
-    "Plataforma Local": boolean | null;
-  };
+  events: Record<EventName, EventAttendance>;
   recruitmentPhase: string;
 }
 
@@ -228,6 +224,29 @@ const SubTitle = styled.h2`
     font-size: 1.1rem;
     margin-bottom: 10px;
   }
+`;
+
+const EventsColumn = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 520px;
+`;
+
+const EventField = styled.div`
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(180px, 1fr);
+  align-items: center;
+  gap: 16px;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+`;
+
+const EventLabel = styled.span`
+  font-weight: 500;
 `;
 
 const InterestBadge = styled.div<{ color: string }>`
@@ -400,11 +419,8 @@ export default function ProfilePage({ isTutor }: { isTutor?: boolean }) {
   const [showRejectedReasonModal, setShowRejectedReasonModal] = useState(false);
   const [tempRejectedReason, setTempRejectedReason] = useState("");
   const [isDeactivating, setIsDeactivating] = useState(false);
-  const [events, setEvents] = useState<Candidate["events"]>({
-    "Welcome Meeting": false,
-    "Welcome Days": false,
-    "Integration Weekend": false,
-    "Plataforma Local": false
+  const [events, setEvents] = useState<Record<EventName, EventAttendance>>({
+    ...EMPTY_EVENTS
   });
   const [activities, setActivities] = useState<any[]>([]);
   const [isMobile, setIsMobile] = useState(false);
@@ -443,7 +459,7 @@ export default function ProfilePage({ isTutor }: { isTutor?: boolean }) {
         if (!res.ok) throw new Error();
         const data = await res.json();
         setCandidate(data);
-        setEvents(data.events);
+        setEvents(normalizeEvents(data.events));
 
         if (availableCommittees.length > 0 && data.interests) {
           const interestsWithDetails = data.interests
@@ -693,24 +709,12 @@ export default function ProfilePage({ isTutor }: { isTutor?: boolean }) {
     }
   };
 
-  const handleEventChange = (eventName: keyof Candidate["events"]) => {
+  const handleEventChange = (eventName: EventName, value: EventAttendance) => {
     if (isTutor) return;
-    setEvents((prevEvents) => {
-      const currentStatus = prevEvents[eventName];
-      let newStatus: boolean | null;
-      if (currentStatus === false) {
-        newStatus = true;
-      } else if (currentStatus === true) {
-        newStatus = null;
-      } else {
-        // currentStatus is null or undefined
-        newStatus = false;
-      }
-      return {
-        ...prevEvents,
-        [eventName]: newStatus
-      };
-    });
+    setEvents((prevEvents) => ({
+      ...prevEvents,
+      [eventName]: value
+    }));
   };
 
   const handleSave = async () => {
@@ -1155,54 +1159,30 @@ export default function ProfilePage({ isTutor }: { isTutor?: boolean }) {
       {/* Events Section */}
       <Section>
         <SubTitle>Asistencia a Eventos</SubTitle>
-        <FormGroup row={!isMobile}>
-          {" "}
-          {/* Use row prop conditionally */}
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={events["Welcome Meeting"] === true}
-                indeterminate={events["Welcome Meeting"] === null}
-                onChange={() => handleEventChange("Welcome Meeting")}
+        <EventsColumn>
+          {EVENT_NAMES.map((eventName) => (
+            <EventField key={eventName}>
+              <EventLabel>{eventName}</EventLabel>
+              <TextField
+                select
+                size="small"
+                value={events[eventName] ?? "unset"}
+                onChange={(e) =>
+                  handleEventChange(eventName, e.target.value as EventAttendance)
+                }
                 disabled={!isEditing}
-              />
-            }
-            label="Welcome Meeting"
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={events["Welcome Days"] === true}
-                indeterminate={events["Welcome Days"] === null}
-                onChange={() => handleEventChange("Welcome Days")}
-                disabled={!isEditing}
-              />
-            }
-            label="Welcome Days"
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={events["Integration Weekend"] === true}
-                indeterminate={events["Integration Weekend"] === null}
-                onChange={() => handleEventChange("Integration Weekend")}
-                disabled={!isEditing}
-              />
-            }
-            label="Integration Weekend"
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={events["Plataforma Local"] === true}
-                indeterminate={events["Plataforma Local"] === null}
-                onChange={() => handleEventChange("Plataforma Local")}
-                disabled={!isEditing}
-              />
-            }
-            label="Plataforma Local"
-          />
-        </FormGroup>
+                fullWidth
+                SelectProps={{ native: true }}
+              >
+                {EVENT_ATTENDANCE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </TextField>
+            </EventField>
+          ))}
+        </EventsColumn>
       </Section>
 
       {!isTutor && (

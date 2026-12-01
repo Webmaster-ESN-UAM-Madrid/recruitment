@@ -1,8 +1,8 @@
 import { Schema, model, models, Document } from "mongoose";
 import type { CandidateEstado } from "@/lib/constants/candidate";
+import type { EventAttendance, EventName } from "@/lib/constants/events";
 
-export type EventAttendance = boolean | null;
-export type { CandidateEstado };
+export type { CandidateEstado, EventAttendance, EventName };
 
 export interface ICandidate extends Document {
   _id: string;
@@ -19,12 +19,7 @@ export interface ICandidate extends Document {
   tanda?: number | null;
   estado?: CandidateEstado | null;
   interests: Schema.Types.ObjectId[];
-  events: {
-    "Welcome Meeting": EventAttendance;
-    "Welcome Days": EventAttendance;
-    "Integration Weekend": EventAttendance;
-    "Plataforma Local": EventAttendance;
-  };
+  events: Record<EventName, EventAttendance>;
   recruitmentPhase: string;
   emailSent: boolean;
 }
@@ -36,6 +31,12 @@ const tagSchema = new Schema(
   },
   { _id: false }
 ); // _id: false to prevent Mongoose from creating default _id for subdocuments
+
+const eventAttendanceField = () => ({
+  type: String,
+  enum: ["yes", "no", "unknown", "unset"] as EventAttendance[],
+  default: "unset"
+});
 
 const candidateSchema = new Schema({
   recruitmentId: { type: String, required: true },
@@ -73,10 +74,10 @@ const candidateSchema = new Schema({
   },
   interests: [{ type: Schema.Types.ObjectId, ref: "Committee" }],
   events: {
-    "Welcome Meeting": { type: Boolean, default: false },
-    "Welcome Days": { type: Boolean, default: false },
-    "Integration Weekend": { type: Boolean, default: false },
-    "Plataforma Local": { type: Boolean, default: false }
+    "Welcome Meeting": eventAttendanceField(),
+    "Welcome Days": eventAttendanceField(),
+    "Integration Weekend": eventAttendanceField(),
+    "Plataforma Local": eventAttendanceField()
   },
   recruitmentPhase: { type: String },
   emailSent: { type: Boolean, default: true }

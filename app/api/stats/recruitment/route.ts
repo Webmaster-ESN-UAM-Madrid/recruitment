@@ -8,6 +8,7 @@ import Interview from "@/lib/models/interview";
 import Config from "@/lib/models/config";
 import User from "@/lib/models/user";
 import Activity from "@/lib/models/activity";
+import { normalizeEventAttendance } from "@/lib/constants/events";
 import "@/lib/models/committee"; // ensure Committee schema is registered for populate
 
 const normalizeEmail = (email?: string | null) => email?.trim().toLowerCase() ?? "";
@@ -101,17 +102,17 @@ export async function GET() {
       });
 
       // events attendance rules (only for interviewed candidates):
-      // - yes: value === true
-      // - no: value === false
-      // - maybe: property exists and value === null
-      // - undefined or missing property: do not count
+      // - yes: "yes" (legacy true)
+      // - no: "no" (legacy false)
+      // - maybe: "unknown" (legacy null)
+      // - "unset" or missing property: do not count
       if (c.events && interviewedCandidateIds.has(String((c as any)._id))) {
         for (const k of Object.keys(eventAttendance)) {
           if (Object.prototype.hasOwnProperty.call(c.events, k)) {
-            const v = (c as any).events[k];
-            if (v === true) eventAttendance[k].yes += 1;
-            else if (v === false) eventAttendance[k].no += 1;
-            else if (v === null) eventAttendance[k].maybe += 1;
+            const v = normalizeEventAttendance((c as any).events[k]);
+            if (v === "yes") eventAttendance[k].yes += 1;
+            else if (v === "no") eventAttendance[k].no += 1;
+            else if (v === "unknown") eventAttendance[k].maybe += 1;
           }
         }
       }
